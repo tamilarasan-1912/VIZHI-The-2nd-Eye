@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends
+from sqlalchemy import delete
 
 from app.api.deps import CurrentDevice, DbSession, rate_limit_device
-from app.models import UserPreferences
+from app.models import AlertHistory, UserPreferences
 from app.schemas.preferences import PreferencesOut, PreferencesUpdate
 
 router = APIRouter(
@@ -34,6 +35,9 @@ async def update_preferences(
     for field, value in body.model_dump(exclude_unset=True).items():
         if value is not None:
             setattr(prefs, field, value)
+    if body.history_sync_enabled is False:
+        # Opting out of sync removes the server copy of alert history (ARCHITECTURE §10).
+        await db.execute(delete(AlertHistory).where(AlertHistory.device_id == device.id))
     await db.commit()
     await db.refresh(prefs)
     return prefs

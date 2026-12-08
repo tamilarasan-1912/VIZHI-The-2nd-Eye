@@ -182,3 +182,13 @@ async def test_delete_me_erases_all_device_data(client: httpx.AsyncClient) -> No
     await engine.dispose()
     assert remaining == 1
     assert (await client.get("/api/v1/preferences", headers=bearer(keep))).status_code == 200
+
+
+async def test_disabling_history_sync_deletes_server_copy(client: httpx.AsyncClient) -> None:
+    h = bearer(await register(client))
+    await _enable_sync(client, h)
+    await client.post("/api/v1/alerts:batch", headers=h, json={"alerts": [_alert(1), _alert(2)]})
+    assert len((await client.get("/api/v1/alerts", headers=h)).json()) == 2
+    resp = await client.put("/api/v1/preferences", headers=h, json={"history_sync_enabled": False})
+    assert resp.status_code == 200
+    assert (await client.get("/api/v1/alerts", headers=h)).json() == []
