@@ -31,11 +31,13 @@ def get_redis(request: Request) -> Redis:
 
 AppSettings = Annotated[Settings, Depends(get_app_settings)]
 
-_UNAUTHORIZED = HTTPException(
-    status_code=status.HTTP_401_UNAUTHORIZED,
-    detail="Invalid or expired access token",
-    headers={"WWW-Authenticate": "Bearer"},
-)
+def _unauthorized() -> HTTPException:
+    # A new instance per raise: re-raising one shared exception grows its traceback.
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid or expired access token",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
 
 
 async def get_current_device(
@@ -44,16 +46,16 @@ async def get_current_device(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
 ) -> Device:
     if credentials is None or credentials.scheme.lower() != "bearer":
-        raise _UNAUTHORIZED
+        raise _unauthorized()
     try:
         claims = decode_access_token(settings, credentials.credentials)
     except InvalidTokenError:
-        raise _UNAUTHORIZED from None
+        raise _unauthorized() from None
     device = await db.get(Device, claims.device_id)
     if device is None or device.revoked_at is not None:
-        raise _UNAUTHORIZED
+        raise _unauthorized()
     if device.token_version != claims.token_version:
-        raise _UNAUTHORIZED
+        raise _unauthorized()
     return device
 
 
