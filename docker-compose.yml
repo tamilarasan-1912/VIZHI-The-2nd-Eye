@@ -1,6 +1,7 @@
 # Local development stack: API + PostgreSQL + Redis.
 #   VIZHI_JWT_SECRET=$(python3 -c "import secrets;print(secrets.token_urlsafe(48))") docker compose up --build
-# Credentials below are for local development only.
+# Credentials below are for local development only; postgres/redis bind to
+# 127.0.0.1 so they are never reachable from the network.
 name: vizhi
 
 x-api-env: &api-env
@@ -17,7 +18,7 @@ services:
       POSTGRES_USER: vizhi
       POSTGRES_PASSWORD: vizhi_local_dev
       POSTGRES_DB: vizhi
-    ports: ["5432:5432"]
+    ports: ["127.0.0.1:5432:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U vizhi -d vizhi"]
@@ -28,7 +29,7 @@ services:
   redis:
     image: ${REDIS_IMAGE:-redis:7-alpine}
     command: ["redis-server", "--save", "", "--appendonly", "no"]
-    ports: ["6379:6379"]
+    ports: ["127.0.0.1:6379:6379"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
