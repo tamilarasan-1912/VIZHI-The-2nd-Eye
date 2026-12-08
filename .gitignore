@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Secrets / env
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+key.properties
+*.p12
+*.mobileprovision
+
+# Models & datasets (downloaded on demand, never committed)
+*.onnx
+*.ort
+*.pt
+*.pth
+*.safetensors
+ai_training/data/
+ai_training/runs/
+
+# OS / editors
+.DS_Store
+.idea/
+*.iml
