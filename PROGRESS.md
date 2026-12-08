@@ -45,13 +45,14 @@ here is estimated or simulated.
 | Command | Result |
 |---|---|
 | `python3 scripts/check_repo.py` | `check_repo: OK (10 required paths, 3 manifests scanned)` |
+| `python3 -m unittest discover -s scripts` | `Ran 4 tests … OK` (denylist: PEP 508 extras/markers/`!=`, comments ignored) |
 | `backend$ uv run ruff check .` | `All checks passed!` |
 | `backend$ uv run ruff format --check .` | `13 files already formatted` |
 | `backend$ uv run mypy` | `Success: no issues found in 12 source files` |
 | `backend$ uv run pytest` | `1 passed` |
 | `mobile$ dart format --output=none --set-exit-if-changed lib test` | no changes |
 | `mobile$ flutter analyze` | `No issues found!` |
-| `mobile$ flutter test` | `All tests passed!` (11 tests: contrast math, AAA theme pairs, 56dp targets, bootstrap semantics + text-contrast guideline) |
+| `mobile$ flutter test` | `All tests passed!` (12 tests: contrast math, AAA theme pairs, 56dp targets, bootstrap semantics + text-contrast guideline, no clipping at 200% text on a 568×320 landscape screen) |
 | `mobile$ flutter build apk --debug` | `✓ Built build/app/outputs/flutter-apk/app-debug.apk` (160 MB debug, `sdkVersion 26`, `targetSdkVersion 36` per `aapt dump badging`) |
 
 ### Not verified in Phase 0

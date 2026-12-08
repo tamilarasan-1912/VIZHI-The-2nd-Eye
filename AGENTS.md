@@ -35,6 +35,7 @@ uncertainty outrank features.
 ```bash
 # Repo invariants (required files, license denylist)
 python3 scripts/check_repo.py
+python3 -m unittest discover -s scripts
 
 # Backend
 cd backend

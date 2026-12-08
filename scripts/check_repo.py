@@ -40,6 +40,25 @@ DENYLIST = {
 MANIFESTS = ["mobile/pubspec.yaml", "backend/pyproject.toml", "ai_training/pyproject.toml"]
 
 
+_COMMENT = re.compile(r"(^|\s)#.*$", re.M)
+_SEP_BEFORE = r"(?:^|[\s\"'\[,])"
+_SEP_AFTER = r"(?:[\s\"'\[\],;:<>=!~^@]|$)"
+
+
+def strip_comments(text: str) -> str:
+    """Remove `#` comments (TOML and YAML share this syntax)."""
+    return _COMMENT.sub("", text)
+
+
+def denylisted_packages(manifest_text: str) -> set[str]:
+    text = strip_comments(manifest_text.lower())
+    return {
+        pkg
+        for pkg in DENYLIST
+        if re.search(rf"{_SEP_BEFORE}{re.escape(pkg)}{_SEP_AFTER}", text, re.M)
+    }
+
+
 def main() -> int:
     errors: list[str] = []
     for rel in REQUIRED:
@@ -50,10 +69,8 @@ def main() -> int:
         path = ROOT / rel
         if not path.exists():
             continue
-        text = path.read_text(encoding="utf-8").lower()
-        for pkg in DENYLIST:
-            if re.search(rf"(^|[\s\"'\[]){re.escape(pkg)}([\s\"'<>=~:^\]]|$)", text, re.M):
-                errors.append(f"{rel}: denylisted dependency '{pkg}'")
+        for pkg in sorted(denylisted_packages(path.read_text(encoding="utf-8"))):
+            errors.append(f"{rel}: denylisted dependency '{pkg}'")
 
     for err in errors:
         print(f"ERROR: {err}")
