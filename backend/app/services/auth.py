@@ -85,25 +85,52 @@ async def register_device(
     return issued
 
 
+async def lock_device(session: AsyncSession, device_id: uuid.UUID) -> Device | None:
+    """SELECT ... FOR UPDATE on the device row.
+
+    Every write that must be serialized per device (token rotation/revocation,
+    contact limits) takes this lock first, so locks are always acquired in the
+    order device -> child rows and concurrent writers cannot interleave.
+    """
+    device: Device | None = await session.scalar(
+        select(Device)
+        .where(Device.id == device_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    return device
+
+
 async def rotate_refresh_token(
     session: AsyncSession, settings: Settings, raw_token: str
 ) -> IssuedTokens:
     """Single-use refresh tokens. Reusing a rotated token revokes the whole device family."""
-    now = utcnow()
+    token_hash = hash_token(raw_token)
+    device_id = await session.scalar(
+        select(RefreshToken.device_id).where(RefreshToken.token_hash == token_hash)
+    )
+    if device_id is None:
+        raise AuthError("invalid refresh token")
+    device = await lock_device(session, device_id)
+    if device is None or device.revoked_at is not None:
+        raise DeviceRevokedError("device has been revoked")
     token = await session.scalar(
         select(RefreshToken)
-        .where(RefreshToken.token_hash == hash_token(raw_token))
+        .where(RefreshToken.token_hash == token_hash)
         .with_for_update()
+        .execution_options(populate_existing=True)
     )
     if token is None:
         raise AuthError("invalid refresh token")
-    device = await session.get(Device, token.device_id)
-    if device is None or device.revoked_at is not None:
-        raise DeviceRevokedError("device has been revoked")
+    now = utcnow()
     if token.revoked_at is not None:
-        await revoke_all(session, device)
-        await session.commit()
-        raise AuthError("refresh token reuse detected; all sessions revoked")
+        # Only a token that was rotated (and would still be valid) signals theft;
+        # tokens killed by an explicit revoke or already expired are just invalid.
+        if token.replaced_by is not None and token.expires_at > now:
+            await revoke_all(session, device)
+            await session.commit()
+            raise AuthError("refresh token reuse detected; all sessions revoked")
+        raise AuthError("invalid refresh token")
     if token.expires_at <= now:
         raise AuthError("refresh token expired")
     issued, new_token = await _issue(session, settings, device)
@@ -116,6 +143,7 @@ async def rotate_refresh_token(
 
 async def revoke_all(session: AsyncSession, device: Device) -> None:
     """Invalidate every refresh token and every outstanding access token of the device."""
+    await lock_device(session, device.id)
     await session.execute(
         update(RefreshToken)
         .where(RefreshToken.device_id == device.id, RefreshToken.revoked_at.is_(None))

@@ -123,9 +123,26 @@ async def test_revoke_invalidates_access_and_refresh_tokens(client: httpx.AsyncC
         "/api/v1/auth/refresh", json={"refresh_token": tokens["refresh_token"]}
     )
     assert refresh.status_code == 401
-    # Same install can sign in again and gets a working token.
+    # The device signs in again and gets a working token.
     again = await register(client)
     assert (await client.get("/api/v1/preferences", headers=bearer(again))).status_code == 200
+
+
+async def test_explicitly_revoked_token_does_not_kill_new_session(
+    client: httpx.AsyncClient,
+) -> None:
+    install_id = uuid.uuid4()
+    old = await register(client, install_id)
+    assert (await client.post("/api/v1/auth/revoke", headers=bearer(old))).status_code == 204
+    fresh = await register(client, install_id)
+    stale = await client.post("/api/v1/auth/refresh", json={"refresh_token": old["refresh_token"]})
+    assert stale.status_code == 401
+    assert "reuse" not in stale.json()["detail"]
+    assert (await client.get("/api/v1/preferences", headers=bearer(fresh))).status_code == 200
+    rotated = await client.post(
+        "/api/v1/auth/refresh", json={"refresh_token": fresh["refresh_token"]}
+    )
+    assert rotated.status_code == 200
 
 
 async def test_revoked_device_cannot_authenticate(client: httpx.AsyncClient) -> None:
