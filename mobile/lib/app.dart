@@ -34,22 +34,30 @@ class BootstrapScreen extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(A11y.screenPadding),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Semantics(
-                header: true,
-                child: Text('VIZHI', style: textTheme.displayMedium),
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: const EdgeInsets.all(A11y.screenPadding),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: (constraints.maxHeight - 2 * A11y.screenPadding)
+                    .clamp(0, double.infinity),
               ),
-              const SizedBox(height: A11y.screenPadding),
-              Semantics(
-                liveRegion: true,
-                child: Text(statusMessage, style: textTheme.titleLarge),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text('VIZHI', style: textTheme.displayMedium),
+                  ),
+                  const SizedBox(height: A11y.screenPadding),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(statusMessage, style: textTheme.titleLarge),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
