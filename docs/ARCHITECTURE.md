@@ -235,20 +235,20 @@ auth bootstrap and health. Errors: RFC 9457 `application/problem+json`.
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/v1/health` | Liveness (no auth) |
-| GET | `/api/v1/ready` | Readiness: DB, Redis, VLM, OCR reachability |
-| POST | `/api/v1/auth/device` | Register device `{platform, app_version, install_id}` → `{access_token, refresh_token, expires_in}` |
-| POST | `/api/v1/auth/refresh` | Rotate refresh token |
+| GET | `/api/v1/ready` | Readiness: DB + Redis (Phase 1); VLM + OCR checks added in Phase 2 |
+| POST | `/api/v1/auth/device` | Register device `{platform, app_version, install_id}` → `{access_token, refresh_token, token_type, expires_in, device_id}` |
+| POST | `/api/v1/auth/refresh` | Rotate refresh token (single use; reuse revokes every token of the device) |
 | POST | `/api/v1/auth/revoke` | Revoke current device tokens |
 | GET / PUT | `/api/v1/preferences` | User preferences (§10) |
 | GET / POST | `/api/v1/emergency-contacts` | List / create |
 | PUT / DELETE | `/api/v1/emergency-contacts/{id}` | Update / delete |
 | POST | `/api/v1/sessions` | Start a usage session `{mode, network_mode}` |
-| PATCH | `/api/v1/sessions/{id}` | End session |
-| GET | `/api/v1/alerts?priority=&since=&limit=` | Synced alert history (opt-in) |
-| POST | `/api/v1/alerts:batch` | Upload alert history entries (opt-in) |
+| PATCH | `/api/v1/sessions/{id}` | End session `{ended: true}` (idempotent) |
+| GET | `/api/v1/alerts?priority=&since=&before=&limit=` | Synced alert history, newest first |
+| POST | `/api/v1/alerts:batch` | Upload alert history entries; 403 unless `history_sync_enabled` |
 | DELETE | `/api/v1/alerts` | One-tap delete all synced history |
 | DELETE | `/api/v1/me` | Delete device and all associated data |
-| GET | `/api/v1/models/manifest` | Model pack manifest (URL, size, SHA-256, license, version) |
+| GET | `/api/v1/models/manifest` | Model pack manifest (URL, size, SHA-256, license, version) — implemented with the Model Manager in Phase 4 |
 
 ### WebSocket `/ws/v1/vision`
 
@@ -304,7 +304,7 @@ erDiagram
 
 | Table | Columns |
 |---|---|
-| `devices` | `id uuid pk`, `install_id_hash text unique`, `platform text check in ('ios','android')`, `app_version text`, `created_at timestamptz`, `last_seen_at timestamptz`, `revoked_at timestamptz null` |
+| `devices` | `id uuid pk`, `install_id_hash text unique`, `platform text check in ('ios','android')`, `app_version text`, `token_version int` (bumped on revoke to invalidate outstanding access JWTs), `created_at timestamptz`, `last_seen_at timestamptz`, `revoked_at timestamptz null` |
 | `refresh_tokens` | `id uuid pk`, `device_id fk`, `token_hash text unique`, `issued_at`, `expires_at`, `revoked_at null`, `replaced_by uuid null` |
 | `user_preferences` | `device_id pk fk`, `locale text check in ('en','ta')`, `speech_rate real (0.5–2.0)`, `haptics_enabled bool`, `spatial_audio_enabled bool`, `alert_frequency text ('low','normal','high')`, `p4_min_interval_s int`, `screen_curtain_default bool`, `auto_torch bool`, `cloud_assist_enabled bool`, `history_sync_enabled bool`, `updated_at` |
 | `sessions` | `id uuid pk`, `device_id fk`, `mode text`, `network_mode text ('online','offline')`, `started_at`, `ended_at null` |

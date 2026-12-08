@@ -1,0 +1,7 @@
+Alembic migrations for the VIZHI backend (async engine).
+
+  VIZHI_DATABASE_URL=... VIZHI_JWT_SECRET=... uv run alembic upgrade head
+  uv run alembic revision --autogenerate -m "describe change"
+
+tests/test_migrations.py runs `alembic check` (models == migrations) and a
+downgrade/upgrade round trip against the test database.

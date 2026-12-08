@@ -21,6 +21,26 @@ jobs:
 
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: vizhi
+          POSTGRES_PASSWORD: vizhi_local_dev
+          POSTGRES_DB: vizhi_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U vizhi -d vizhi_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      VIZHI_TEST_DATABASE_URL: postgresql+asyncpg://vizhi:vizhi_local_dev@localhost:5432/vizhi_test
+      VIZHI_TEST_REDIS_URL: redis://localhost:6379/15
     defaults:
       run:
         working-directory: backend
@@ -32,6 +52,18 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy
       - run: uv run pytest
+
+  backend-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compose stack smoke test
+        env:
+          VIZHI_JWT_SECRET: ci-only-compose-smoke-secret-0123456789abcdef
+        run: |
+          docker compose up --build -d --wait api
+          curl -fsS http://localhost:8000/api/v1/ready
+          docker compose down -v
 
   mobile:
     runs-on: ubuntu-latest
