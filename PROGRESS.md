@@ -39,7 +39,12 @@ here is estimated or simulated.
 - REST: `/health`, `/ready`, `/auth/{device,refresh,revoke}`,
   `/preferences`, `/emergency-contacts[/{id}]`, `/sessions[/{id}]`,
   `/alerts` (GET/DELETE), `/alerts:batch` (requires `history_sync_enabled`),
-  `DELETE /me` (erases the device and all linked rows).
+  `DELETE /me` (erases the device and all linked rows). Turning
+  `history_sync_enabled` off deletes the server copy of alert history.
+- Hardening: request bodies capped (`VIZHI_MAX_REQUEST_BODY_BYTES`, 1 MiB)
+  before auth; per-device row lock serializes token rotation/revocation and
+  contact writes; SQL bound parameters hidden from logs; compose binds
+  Postgres/Redis to 127.0.0.1.
 - `backend/Dockerfile` (multi-stage, uv, non-root), root
   `docker-compose.yml` (postgres, redis, one-shot `migrate`, api),
   `backend/.env.example`.
@@ -57,9 +62,9 @@ Docker Hub was rate-limited).
 | `python3 scripts/check_repo.py` | `check_repo: OK (10 required paths, 3 manifests scanned)` |
 | `python3 -m unittest discover -s scripts` | `Ran 4 tests … OK` |
 | `backend$ uv run ruff check .` | `All checks passed!` |
-| `backend$ uv run ruff format --check .` | `50 files already formatted` |
-| `backend$ uv run mypy` | `Success: no issues found in 47 source files` |
-| `backend$ uv run pytest` | `44 passed` (real Postgres + Redis: auth/rotation/reuse/revoke, rate limits, preferences, contacts, sessions, alerts, `DELETE /me` cascade, `alembic check`, downgrade/upgrade round trip, JWT + logging units) |
+| `backend$ uv run ruff format --check .` | `51 files already formatted` |
+| `backend$ uv run mypy` | `Success: no issues found in 48 source files` |
+| `backend$ uv run pytest` | `48 passed` (real Postgres + Redis: auth/rotation/reuse/revoke, rate limits, 413 body limit, concurrent contact creates, preferences, contacts, sessions, alerts, `DELETE /me` cascade, `alembic check`, downgrade/upgrade round trip, JWT + logging units) |
 | `docker compose up --build -d --wait api` | migrate exited 0, api healthy; `GET /api/v1/ready` → `{"status":"ready","checks":{"database":"ok","redis":"ok"}}`; `POST /api/v1/auth/device` → 200; container runs as `vizhi`; logs are JSON lines |
 
 ### Deferred (by design, not stubbed)
