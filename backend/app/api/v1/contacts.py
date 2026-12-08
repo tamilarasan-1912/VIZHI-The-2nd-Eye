@@ -8,6 +8,7 @@ from sqlalchemy import func, select, update
 from app.api.deps import AppSettings, CurrentDevice, DbSession, rate_limit_device
 from app.models import EmergencyContact
 from app.schemas.contacts import ContactCreate, ContactOut, ContactUpdate
+from app.services.auth import lock_device
 
 router = APIRouter(
     prefix="/emergency-contacts",
@@ -47,6 +48,7 @@ async def list_contacts(db: DbSession, device: CurrentDevice) -> list[EmergencyC
 async def create_contact(
     body: ContactCreate, db: DbSession, device: CurrentDevice, settings: AppSettings
 ) -> EmergencyContact:
+    await lock_device(db, device.id)
     count = await db.scalar(
         select(func.count())
         .select_from(EmergencyContact)
@@ -77,8 +79,10 @@ async def create_contact(
 async def update_contact(
     contact_id: uuid.UUID, body: ContactUpdate, db: DbSession, device: CurrentDevice
 ) -> EmergencyContact:
-    contact = await _get_owned(db, device.id, contact_id)
     changes = body.model_dump(exclude_unset=True)
+    if changes.get("is_primary") is True:
+        await lock_device(db, device.id)
+    contact = await _get_owned(db, device.id, contact_id)
     if changes.get("is_primary") is True and not contact.is_primary:
         await _clear_primary(db, device.id)
     for field in ("name", "phone_e164", "is_primary"):

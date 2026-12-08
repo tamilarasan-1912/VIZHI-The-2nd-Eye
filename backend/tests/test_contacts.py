@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import uuid
 from typing import Any
 
@@ -76,3 +77,17 @@ async def test_cannot_touch_other_devices_contacts(client: httpx.AsyncClient) ->
     assert (await client.get("/api/v1/emergency-contacts", headers=other)).json() == []
     missing = f"/api/v1/emergency-contacts/{uuid.uuid4()}"
     assert (await client.delete(missing, headers=owner)).status_code == 404
+
+
+async def test_concurrent_creates_respect_limit_and_single_primary(
+    client_factory: ClientFactory,
+) -> None:
+    client = await client_factory(max_emergency_contacts=2)
+    h = bearer(await register(client))
+    responses = await asyncio.gather(
+        *(client.post("/api/v1/emergency-contacts", headers=h, json=_contact(n)) for n in range(6))
+    )
+    assert sorted(r.status_code for r in responses) == [201, 201, 409, 409, 409, 409]
+    listed = (await client.get("/api/v1/emergency-contacts", headers=h)).json()
+    assert len(listed) == 2
+    assert sum(c["is_primary"] for c in listed) == 1
