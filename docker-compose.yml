@@ -1,0 +1,59 @@
+# Local development stack: API + PostgreSQL + Redis.
+#   VIZHI_JWT_SECRET=$(python3 -c "import secrets;print(secrets.token_urlsafe(48))") docker compose up --build
+# Credentials below are for local development only; postgres/redis bind to
+# 127.0.0.1 so they are never reachable from the network.
+name: vizhi
+
+x-api-env: &api-env
+  VIZHI_ENV: ${VIZHI_ENV:-dev}
+  VIZHI_LOG_LEVEL: ${VIZHI_LOG_LEVEL:-INFO}
+  VIZHI_DATABASE_URL: postgresql+asyncpg://vizhi:vizhi_local_dev@postgres:5432/vizhi
+  VIZHI_REDIS_URL: redis://redis:6379/0
+  VIZHI_JWT_SECRET: ${VIZHI_JWT_SECRET:-}  # api/migrate refuse to start unless >= 32 chars
+
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:-postgres:17-alpine}
+    environment:
+      POSTGRES_USER: vizhi
+      POSTGRES_PASSWORD: vizhi_local_dev
+      POSTGRES_DB: vizhi
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vizhi -d vizhi"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: ${REDIS_IMAGE:-redis:7-alpine}
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports: ["127.0.0.1:6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    build:
+      context: ./backend
+      args:
+        PYTHON_IMAGE: ${PYTHON_IMAGE:-python:3.12-slim}
+    image: vizhi-backend:local
+    command: ["alembic", "upgrade", "head"]
+    environment: *api-env
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    image: vizhi-backend:local
+    environment: *api-env
+    ports: ["8000:8000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+volumes:
+  pgdata:
