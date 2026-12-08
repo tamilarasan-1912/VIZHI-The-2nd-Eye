@@ -9,7 +9,7 @@ x-api-env: &api-env
   VIZHI_LOG_LEVEL: ${VIZHI_LOG_LEVEL:-INFO}
   VIZHI_DATABASE_URL: postgresql+asyncpg://vizhi:vizhi_local_dev@postgres:5432/vizhi
   VIZHI_REDIS_URL: redis://redis:6379/0
-  VIZHI_JWT_SECRET: ${VIZHI_JWT_SECRET:?set VIZHI_JWT_SECRET (>= 32 chars)}
+  VIZHI_JWT_SECRET: ${VIZHI_JWT_SECRET:-}  # api/migrate refuse to start unless >= 32 chars
 
 services:
   postgres:
