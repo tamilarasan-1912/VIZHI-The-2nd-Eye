@@ -31,6 +31,7 @@ def get_redis(request: Request) -> Redis:
 
 AppSettings = Annotated[Settings, Depends(get_app_settings)]
 
+
 def _unauthorized() -> HTTPException:
     # A new instance per raise: re-raising one shared exception grows its traceback.
     return HTTPException(

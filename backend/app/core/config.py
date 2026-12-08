@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     rate_limit_auth_per_min: int = Field(default=10, ge=1)
     rate_limit_api_per_min: int = Field(default=60, ge=1)
 
+    max_request_body_bytes: int = Field(default=1024 * 1024, ge=1024)
+
     cors_origins: list[str] = Field(default_factory=list)
 
     max_emergency_contacts: int = Field(default=5, ge=1, le=20)
